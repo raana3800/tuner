@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>Gitarren-Stimmgerät</title>
+  <style>
+    :root {
+      --bg: #111;
+      --panel: #1d1d1d;
+      --text: #f4f4f4;
+      --muted: #aaa;
+      --ok: #35d07f;
+      --near: #e6c84f;
+      --bad: #666;
+      --accent: #6aa8ff;
+      --danger: #ff6868;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #252525, var(--bg));
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    main {
+      width: min(560px, 100%);
+      background: rgba(29,29,29,0.94);
+      border: 1px solid #333;
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 6vw, 42px);
+      letter-spacing: -0.04em;
+    }
+
+    .sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 16px 22px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #071019;
+      background: var(--accent);
+      cursor: pointer;
+      margin-bottom: 18px;
+      width: 100%;
+      max-width: 280px;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .readout {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .note {
+      font-size: 56px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .cents {
+      color: var(--muted);
+      font-size: 18px;
+      min-height: 26px;
+    }
+
+    .meter {
+      height: 14px;
+      background: #333;
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+      margin: 12px 0 4px;
+    }
+
+    .center-line {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 2px;
+      height: 100%;
+      background: #fff;
+      opacity: 0.75;
+      transform: translateX(-50%);
+    }
+
+    .ok-zone {
+      position: absolute;
+      left: 40%;
+      width: 20%;
+      top: 0;
+      height: 100%;
+      background: rgba(53,208,127,0.18);
+    }
+
+    .needle {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 8px;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transform: translateX(-50%);
+      transition: left 0.08s linear, background 0.08s linear;
+    }
+
+    .strings {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .string {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #2a2a2a;
+      border: 2px solid #444;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: clamp(18px, 5vw, 28px);
+      color: #ccc;
+      transition: 0.12s ease;
+      position: relative;
+    }
+
+    .string small {
+      position: absolute;
+      bottom: 12%;
+      font-size: 10px;
+      font-weight: 700;
+      color: #aaa;
+    }
+
+    .string.active {
+      border-color: var(--near);
+      box-shadow: 0 0 0 4px rgba(230,200,79,0.12);
+    }
+
+    .string.ok {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #06130b;
+      box-shadow: 0 0 30px rgba(53,208,127,0.45);
+      transform: scale(1.05);
+    }
+
+    .status {
+      min-height: 24px;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    .error { color: var(--danger); }
+
+    .hint {
+      margin-top: 18px;
+      color: #888;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gitarren-Stimmgerät</h1>
+    <p class="sub">Standard: E A D G B E · Signal bei ±10 Cent</p>
+
+    <button id="startBtn">Tippen zum Starten</button>
+
+    <section class="readout">
+      <div class="note" id="note">—</div>
+      <div class="cents" id="cents">warte auf Start</div>
+      <div class="meter">
+        <div class="ok-zone"></div>
+        <div class="center-line"></div>
+        <div class="needle" id="needle"></div>
+      </div>
+    </section>
+
+    <section class="strings" id="strings"></section>
+
+    <div class="status" id="status">Noch nicht gestartet.</div>
+    <div class="hint">
+      iPhone-Hinweis: Die Seite muss über HTTPS laufen, z. B. GitHub Pages. Danach in Safari Mikrofon erlauben. Bei stummem iPhone kann das Bestätigungssignal leise oder aus sein.
+    </div>
+  </main>
+
+  <script>
+    const strings = [
+      { name: "E", label: "6", freq: 82.4069 },
+      { name: "A", label: "5", freq: 110.0000 },
+      { name: "D", label: "4", freq: 146.8324 },
+      { name: "G", label: "3", freq: 195.9977 },
+      { name: "B", label: "2", freq: 246.9417 },
+      { name: "E", label: "1", freq: 329.6276 }
+    ];
+
+    const startBtn = document.getElementById("startBtn");
+    const noteEl = document.getElementById("note");
+    const centsEl = document.getElementById("cents");
+    const needleEl = document.getElementById("needle");
+    const stringsEl = document.getElementById("strings");
+    const statusEl = document.getElementById("status");
+
+    let audioCtx;
+    let analyser;
+    let input;
+    let data;
+    let beepOsc;
+    let beepGain;
+    let lastBeep = 0;
+    let running = false;
+    let smoothedFreq = null;
+
+    strings.forEach((s, i) => {
+      const div = document.createElement("div");
+      div.className = "string";
+      div.dataset.index = i;
+      div.innerHTML = `${s.name}<small>${s.label}</small>`;
+      stringsEl.appendChild(div);
+    });
+
+    startBtn.addEventListener("click", startTuner, { passive: true });
+    startBtn.addEventListener("touchend", startTuner, { passive: true });
+
+    async function startTuner() {
+      if (running) return;
+      statusEl.classList.remove("error");
+
+      try {
+        if (!window.isSecureContext && location.hostname !== "localhost") {
+          throw new Error("iOS erlaubt Mikrofonzugriff nur über HTTPS. Bitte über GitHub Pages öffnen, nicht als lokale Datei.");
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("Dieser Browser bietet keinen Mikrofonzugriff. Bitte Safari/Chrome aktuell verwenden.");
+        }
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // iOS/Safari Audio-Unlock: ein unhörbarer Ton direkt nach dem Tap.
+        const unlockOsc = audioCtx.createOscillator();
+        const unlockGain = audioCtx.createGain();
+        unlockGain.gain.value = 0.00001;
+        unlockOsc.connect(unlockGain).connect(audioCtx.destination);
+        unlockOsc.start();
+        unlockOsc.stop(audioCtx.currentTime + 0.03);
+
+        await audioCtx.resume();
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          },
+          video: false
+        });
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0;
+        data = new Float32Array(analyser.fftSize);
+
+        input = audioCtx.createMediaStreamSource(stream);
+        input.connect(analyser);
+
+        beepOsc = audioCtx.createOscillator();
+        beepGain = audioCtx.createGain();
+        beepOsc.type = "sine";
+        beepOsc.frequency.value = 880;
+        beepGain.gain.value = 0;
+        beepOsc.connect(beepGain).connect(audioCtx.destination);
+        beepOsc.start();
+
+        running = true;
+        startBtn.textContent = "läuft …";
+        centsEl.textContent = "warte auf Saite";
+        statusEl.textContent = "Spiele eine einzelne Saite an.";
+        tick();
+      } catch (err) {
+        statusEl.classList.add("error");
+        statusEl.textContent = "Start fehlgeschlagen:\n" + err.message;
+        centsEl.textContent = "kein Mikrofonzugriff";
+      }
+    }
+
+    function tick() {
+      if (!running) return;
+
+      analyser.getFloatTimeDomainData(data);
+      let freq = autoCorrelate(data, audioCtx.sampleRate);
+
+      if (freq > 40 && freq < 500) {
+        smoothedFreq = smoothedFreq ? smoothedFreq * 0.75 + freq * 0.25 : freq;
+        freq = smoothedFreq;
+
+        const nearest = nearestString(freq);
+        const cents = 1200 * Math.log2(freq / nearest.freq);
+        const absCents = Math.abs(cents);
+        const isOk = absCents <= 10;
+
+        noteEl.textContent = nearest.name;
+        centsEl.textContent = `${cents > 0 ? "+" : ""}${cents.toFixed(1)} ct · ${freq.toFixed(1)} Hz`;
+
+        const meterPos = clamp(50 + cents, 0, 100);
+        needleEl.style.left = meterPos + "%";
+        needleEl.style.background = isOk ? "var(--ok)" : "var(--accent)";
+
+        updateCircles(nearest.index, isOk);
+        statusEl.textContent = isOk ? "Stimmt!" : cents < 0 ? "zu tief" : "zu hoch";
+
+        if (isOk) beep();
+      } else {
+        smoothedFreq = null;
+        noteEl.textContent = "—";
+        centsEl.textContent = "warte auf Saite";
+        needleEl.style.left = "50%";
+        needleEl.style.background = "var(--accent)";
+        updateCircles(-1, false);
+        statusEl.textContent = "Spiele eine einzelne Saite an.";
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    function nearestString(freq) {
+      let best = null;
+      let bestDiff = Infinity;
+
+      strings.forEach((s, index) => {
+        const diff = Math.abs(1200 * Math.log2(freq / s.freq));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = { ...s, index };
+        }
+      });
+
+      return best;
+    }
+
+    function updateCircles(activeIndex, ok) {
+      [...stringsEl.children].forEach((el, i) => {
+        el.classList.toggle("active", i === activeIndex && !ok);
+        el.classList.toggle("ok", i === activeIndex && ok);
+      });
+    }
+
+    function beep() {
+      const now = audioCtx.currentTime;
+      if (now - lastBeep < 1.0) return;
+      lastBeep = now;
+
+      beepGain.gain.cancelScheduledValues(now);
+      beepGain.gain.setValueAtTime(0.0001, now);
+      beepGain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+      beepGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    }
+
+    function clamp(v, min, max) {
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function autoCorrelate(buffer, sampleRate) {
+      const size = buffer.length;
+      let rms = 0;
+
+      for (let i = 0; i < size; i++) rms += buffer[i] * buffer[i];
+      rms = Math.sqrt(rms / size);
+      if (rms < 0.012) return -1;
+
+      let bestOffset = -1;
+      let bestCorrelation = 0;
+      let lastCorrelation = 1;
+      const minOffset = Math.floor(sampleRate / 500);
+      const maxOffset = Math.floor(sampleRate / 40);
+
+      for (let offset = minOffset; offset <= maxOffset; offset++) {
+        let correlation = 0;
+
+        for (let i = 0; i < size - offset; i++) {
+          correlation += Math.abs(buffer[i] - buffer[i + offset]);
+        }
+
+        correlation = 1 - correlation / (size - offset);
+
+        if (correlation > 0.9 && correlation > lastCorrelation && correlation > bestCorrelation) {
+          bestCorrelation = correlation;
+          bestOffset = offset;
+        }
+
+        lastCorrelation = correlation;
+      }
+
+      if (bestOffset === -1) return -1;
+      return sampleRate / bestOffset;
+    }
+  </script>
+</body>
+</html>
